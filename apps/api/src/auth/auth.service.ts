@@ -50,7 +50,7 @@ export class AuthService {
     );
   }
 
-  async authenticate(token: string): Promise<AuthUser> {
+  async authenticate(token: string): Promise<AuthUser & { expiresAt: number }> {
     const { payload } = await jwtVerify(token, this.jwks, {
       issuer: this.issuer,
       algorithms: ['RS256'],
@@ -58,6 +58,7 @@ export class AuthService {
     });
     if (
       payload.azp !== this.clientId ||
+      typeof payload.exp !== 'number' ||
       typeof payload.sub !== 'string' ||
       typeof payload.email !== 'string' ||
       !payload.email_verified
@@ -89,6 +90,7 @@ export class AuthService {
       .returning();
     return {
       id: record.id,
+      expiresAt: payload.exp * 1000,
       subject: payload.sub,
       email: record.email,
       displayName: record.displayName,
@@ -154,7 +156,8 @@ export class AuthService {
       .from(tasks)
       .where(eq(tasks.id, taskId));
     if (!task) throw new NotFoundException('Task not found');
-    return this.requireProject(task.projectId, userId, permission);
+    await this.requireProject(task.projectId, userId, permission);
+    return task.projectId;
   }
 
   async addProjectMember(projectId: string, email: string, role: ProjectRole) {

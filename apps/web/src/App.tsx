@@ -18,6 +18,7 @@ import type {
   ProjectRole,
 } from "@tessera/shared";
 import {
+  API_URL,
   addProjectMember,
   createProject,
   createWorkspace,
@@ -32,7 +33,8 @@ import {
   removeProjectMember,
 } from "./api";
 import type { BoardDto, TaskStatus } from "./api";
-import { auth } from "./auth";
+import { accessToken, auth } from "./auth";
+import { watchProject, type LiveStatus } from "./realtime";
 import { boardSummary, slugify, statusLabels, statusOrder } from "./board";
 import { TaskDialog } from "./TaskDialog";
 import { Welcome } from "./Welcome";
@@ -445,7 +447,9 @@ function DropColumn({
   return (
     <section
       ref={setNodeRef}
-      className={className + (isOver && acceptsDrop ? " column--drop-target" : "")}
+      className={
+        className + (isOver && acceptsDrop ? " column--drop-target" : "")
+      }
     >
       {children}
     </section>
@@ -868,6 +872,7 @@ function Workspace({
   onSwitch: () => void;
 }) {
   const { projectId } = session;
+  const [live, setLive] = useState<LiveStatus>("connecting");
   const [page, setPage] = useState<Page>("board");
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
@@ -888,33 +893,53 @@ function Workspace({
   const canManage = data?.role === "OWNER" || data?.role === "ADMIN";
   const canWrite = canManage || data?.role === "MEMBER";
 
-  const refresh = useCallback(async () => {
-    const version = ++requestVersion.current;
-    setRefreshing(true);
-    try {
-      const [board, { role }, members, activity] = await Promise.all([
-        getBoard(projectId),
-        myProjectRole(projectId),
-        listMembers(projectId),
-        listActivity(projectId),
-      ]);
-      if (version === requestVersion.current)
-        setData({ board, role, members, activity });
-    } catch (caught) {
-      if (version === requestVersion.current) setError(errorMessage(caught));
-    } finally {
-      if (version === requestVersion.current) setRefreshing(false);
-    }
-  }, [projectId]);
+  const refresh = useCallback(
+    async (quiet = false) => {
+      const version = ++requestVersion.current;
+      if (!quiet) setRefreshing(true);
+      try {
+        const [board, { role }, members, activity] = await Promise.all([
+          getBoard(projectId),
+          myProjectRole(projectId),
+          listMembers(projectId),
+          listActivity(projectId),
+        ]);
+        if (version === requestVersion.current)
+          setData({ board, role, members, activity });
+      } catch (caught) {
+        if (version === requestVersion.current) setError(errorMessage(caught));
+      } finally {
+        if (version === requestVersion.current) setRefreshing(false);
+      }
+    },
+    [projectId],
+  );
 
   useEffect(() => {
     // The initial remote fetch synchronizes this screen with the project.
     // oxlint-disable-next-line react/set-state-in-effect
     void refresh();
+    const disconnect = watchProject({
+      projectId,
+      apiUrl: API_URL,
+      token: accessToken,
+      refresh: () => void refresh(true),
+      status: (state) => {
+        setLive(state);
+        if (state === "denied") {
+          requestVersion.current += 1;
+          setData(undefined);
+          setRefreshing(false);
+          setMessage("");
+          setError("Доступ до проєкту закрито або проєкт видалено.");
+        }
+      },
+    });
     return () => {
+      disconnect();
       requestVersion.current += 1;
     };
-  }, [refresh]);
+  }, [projectId, refresh]);
 
   function changed(text: string) {
     setError("");
@@ -997,9 +1022,19 @@ function Workspace({
             <span aria-hidden="true">/</span>
             <strong>{session.projectName}</strong>
           </div>
+          <span className={`live-status live-status--${live}`} role="status">
+            {
+              {
+                connecting: "Підключення…",
+                live: "Наживо",
+                retrying: "Відновлюємо зв’язок…",
+                denied: "Доступ закрито",
+              }[live]
+            }
+          </span>
           <button
             className="button button--secondary"
-            disabled={refreshing}
+            disabled={refreshing || live === "denied"}
             onClick={() => {
               setError("");
               setMessage("");
@@ -1222,6 +1257,7 @@ function Workspace({
         <TaskDialog
           key={editor === "new" ? "new" : editor.taskId}
           task={editor === "new" ? undefined : editor}
+          revision={data.board}
           projectId={projectId}
           members={data.members}
           canWrite={canWrite}

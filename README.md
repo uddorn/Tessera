@@ -77,6 +77,14 @@ Sprint 2 connects the application core to PostgreSQL without leaking ORM details
 
 The initial migration creates seven constrained tables; Sprint 3 adds `workspace_memberships`. E2E tests run against the real containerized database and remove their fixtures afterward.
 
+## Live project updates
+
+Open the same project in two signed-in browser sessions at `http://localhost:5173`. Wait for **Наживо** in both tabs. Move a card in one tab and check the other board, progress and activity log without reloading. Add a comment while the other user has the task open. Their draft stays in place. A stale version cannot overwrite a newer task.
+
+The browser connects to `/api/realtime` through the Vite proxy. The first frame carries a Keycloak access token and project ID. The API checks the configured `WEB_ORIGIN`, verifies the token and checks project membership before subscribing and again before each notification. A successful write triggers a small `changed` signal. Clients fetch current data through authorized REST endpoints. Reconnection refreshes missed changes.
+
+Use HTTPS and WSS outside local development and forward WebSocket upgrades through the reverse proxy. The event stream is local to one API process. Multiple replicas would need a shared event transport.
+
 ## Identity and project roles
 
 The `tessera` realm is imported from `infra/keycloak/tessera-realm.json` on first Keycloak startup. The browser uses Authorization Code + PKCE. The API validates JWT signature, issuer, expiry, algorithm and the authorized client (`azp`) against Keycloak's JWKS. Roles are stored per project in PostgreSQL; a role embedded in a token never grants project access by itself.
@@ -229,7 +237,7 @@ compose.yaml
 ## Roadmap
 
 <p align="center">
-  <img alt="Roadmap progress: 3 of 6 milestones complete" src="https://img.shields.io/badge/Roadmap-3_of_6_milestones_complete-00c853?style=for-the-badge" />
+  <img alt="Roadmap progress: 4 of 6 milestones complete" src="https://img.shields.io/badge/Roadmap-4_of_6_milestones_complete-00c853?style=for-the-badge" />
 </p>
 
 | Status    | Milestone                         | Outcome                                                            |
@@ -239,9 +247,9 @@ compose.yaml
 | ✅ Done   | **Sprint 2 · Persistence**        | PostgreSQL integration, ORM schema, migrations, and repositories   |
 | ✅ Done   | **Sprint 3 · Identity**           | Keycloak OIDC authentication and role-based access control         |
 | ◌ Planned | **Sprint 4 · Platform Services**  | S3 attachments, audit history, and notification delivery           |
-| ◌ Planned | **Sprint 5 · Product Experience** | Kanban UI enhancements, accessibility, and real-time collaboration |
+| ◐ Active | **Sprint 5 · Product Experience** | Live project updates implemented, accessibility improvements pending |
 
-**Coursework release:** the authenticated Kanban slice includes an activity log and bounded PostgreSQL attachments. Garage-backed storage, external notifications and real-time collaboration remain part of the bachelor roadmap.
+**Coursework release:** the authenticated Kanban slice includes an activity log and bounded PostgreSQL attachments. Garage-backed storage and external notifications remain part of the bachelor roadmap.
 
 ---
 

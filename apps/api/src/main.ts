@@ -1,3 +1,5 @@
+import type { Server } from 'node:http';
+import { ProjectSocket } from './project-socket.js';
 import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -9,7 +11,9 @@ async function bootstrap() {
   app.useBodyParser('json', { limit: '3mb' });
   app.useGlobalPipes(new StandardSchemaValidationPipe());
   app.useGlobalFilters(new ApplicationErrorFilter());
-  app.enableCors({ origin: process.env.WEB_ORIGIN ?? 'http://localhost:5173' });
+  const origin = process.env.WEB_ORIGIN ?? 'http://localhost:5173';
+  app.enableCors({ origin });
+  app.get(ProjectSocket).attach(app.getHttpServer() as Server, origin);
   app.setGlobalPrefix('api');
   app.enableShutdownHooks();
   await app.listen(process.env.PORT ?? 3001);
