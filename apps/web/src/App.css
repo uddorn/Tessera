@@ -195,6 +195,30 @@
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
+.live-status {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: .8rem;
+  color: var(--muted);
+}
+.live-status::before {
+  content: "";
+  flex: 0 0 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #b36a12;
+}
+.live-status--live::before {
+  background: #208258;
+  box-shadow: 0 0 0 3px rgb(32 130 88 / 12%);
+}
+@media (max-width: 600px) {
+  .topbar { flex-wrap: wrap; }
+  .breadcrumbs { flex-basis: 100%; }
+  .live-status { margin-inline-start: 0; }
+}
 .breadcrumbs strong {
   color: var(--ink);
 }

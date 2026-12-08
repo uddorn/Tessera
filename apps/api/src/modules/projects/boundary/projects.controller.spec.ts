@@ -7,6 +7,7 @@ import { AuthService } from '../../../auth/auth.service.js';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { PROJECT_REPOSITORY } from '../application/project.repository.js';
+import { ProjectEvents } from '../application/project-events.js';
 import { ProjectsService } from '../application/projects.service.js';
 import { ProjectsController } from './projects.controller.js';
 
@@ -31,6 +32,7 @@ describe('ProjectsController validation boundary', () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [ProjectsController],
       providers: [
+        ProjectEvents,
         ProjectsService,
         { provide: PROJECT_REPOSITORY, useValue: repository },
         { provide: AuthService, useValue: auth },

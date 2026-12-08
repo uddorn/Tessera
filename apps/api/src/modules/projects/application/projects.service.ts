@@ -1,3 +1,4 @@
+import { ProjectEvents } from './project-events.js';
 import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import type {
   CreateProjectCommand,
@@ -20,6 +21,7 @@ export class ProjectsService {
     @Inject(PROJECT_REPOSITORY)
     private readonly repository: ProjectRepository,
     private readonly auth: AuthService,
+    private readonly events: ProjectEvents,
   ) {}
 
   createWorkspace(command: CreateWorkspaceCommand, user: AuthUser) {
@@ -52,16 +54,22 @@ export class ProjectsService {
     );
     if (role !== 'OWNER')
       throw new ForbiddenException('Only project owner can delete it');
-    return this.repository.deleteProject(projectId);
+    return this.events.afterCommit(
+      projectId,
+      this.repository.deleteProject(projectId),
+    );
   }
 
   async removeMember(projectId: string, memberId: string, user: AuthUser) {
     await this.auth.requireProject(projectId, user.id, 'member:write');
-    return this.auth.removeProjectMember(
+    return this.events.afterCommit(
       projectId,
-      memberId,
-      user.id,
-      user.displayName,
+      this.auth.removeProjectMember(
+        projectId,
+        memberId,
+        user.id,
+        user.displayName,
+      ),
     );
   }
 
@@ -71,7 +79,10 @@ export class ProjectsService {
     user: AuthUser,
   ) {
     await this.auth.requireProject(projectId, user.id, 'task:write');
-    return this.repository.createTask(projectId, command, user.displayName);
+    return this.events.afterCommit(
+      projectId,
+      this.repository.createTask(projectId, command, user.displayName),
+    );
   }
 
   async listTasks(projectId: string, user: AuthUser) {
@@ -88,8 +99,15 @@ export class ProjectsService {
     command: MovePersistedTaskCommand,
     user: AuthUser,
   ) {
-    await this.auth.requireTask(taskId, user.id, 'task:write');
-    return this.repository.moveTask(taskId, command, user.displayName);
+    const projectId = await this.auth.requireTask(
+      taskId,
+      user.id,
+      'task:write',
+    );
+    return this.events.afterCommit(
+      projectId,
+      this.repository.moveTask(taskId, command, user.displayName),
+    );
   }
 
   async addMember(
@@ -99,7 +117,10 @@ export class ProjectsService {
     user: AuthUser,
   ) {
     await this.auth.requireProject(projectId, user.id, 'member:write');
-    return this.auth.addProjectMember(projectId, email, role);
+    return this.events.afterCommit(
+      projectId,
+      this.auth.addProjectMember(projectId, email, role),
+    );
   }
 
   async myProjectRole(projectId: string, user: AuthUser) {
@@ -117,16 +138,26 @@ export class ProjectsService {
   }
 
   async updateTask(taskId: string, command: UpdateTaskCommand, user: AuthUser) {
-    await this.auth.requireTask(taskId, user.id, 'task:write');
-    return this.repository.updateTask(taskId, command, user.displayName);
+    const projectId = await this.auth.requireTask(
+      taskId,
+      user.id,
+      'task:write',
+    );
+    return this.events.afterCommit(
+      projectId,
+      this.repository.updateTask(taskId, command, user.displayName),
+    );
   }
 
   async deleteTask(taskId: string, expectedVersion: number, user: AuthUser) {
-    await this.auth.requireTask(taskId, user.id, 'project:write');
-    return this.repository.deleteTask(
+    const projectId = await this.auth.requireTask(
       taskId,
-      expectedVersion,
-      user.displayName,
+      user.id,
+      'project:write',
+    );
+    return this.events.afterCommit(
+      projectId,
+      this.repository.deleteTask(taskId, expectedVersion, user.displayName),
     );
   }
 
@@ -136,8 +167,15 @@ export class ProjectsService {
   }
 
   async addComment(taskId: string, body: string, user: AuthUser) {
-    await this.auth.requireTask(taskId, user.id, 'task:write');
-    return this.repository.addComment(taskId, body, user.displayName);
+    const projectId = await this.auth.requireTask(
+      taskId,
+      user.id,
+      'task:write',
+    );
+    return this.events.afterCommit(
+      projectId,
+      this.repository.addComment(taskId, body, user.displayName),
+    );
   }
 
   async addAttachment(
@@ -145,8 +183,15 @@ export class ProjectsService {
     command: AttachmentCommand,
     user: AuthUser,
   ) {
-    await this.auth.requireTask(taskId, user.id, 'task:write');
-    return this.repository.addAttachment(taskId, command, user.displayName);
+    const projectId = await this.auth.requireTask(
+      taskId,
+      user.id,
+      'task:write',
+    );
+    return this.events.afterCommit(
+      projectId,
+      this.repository.addAttachment(taskId, command, user.displayName),
+    );
   }
 
   async getAttachment(taskId: string, attachmentId: string, user: AuthUser) {

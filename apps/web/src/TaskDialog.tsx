@@ -16,6 +16,7 @@ import { Dialog, Icon, Notice } from "./ui";
 import { dateLabel, errorMessage, priorityLabels } from "./display";
 
 interface Props {
+  revision: import("./api").BoardDto;
   task?: PersistedTaskDto;
   projectId: string;
   members: ProjectMemberDto[];
@@ -35,6 +36,7 @@ function encodeFile(file: File) {
 }
 
 export function TaskDialog({
+  revision,
   task,
   projectId,
   members,
@@ -56,7 +58,10 @@ export function TaskDialog({
     let active = true;
     void getDiscussion(taskId)
       .then((items) => {
-        if (active) setDiscussion(items);
+        if (active) {
+          setDiscussionError("");
+          setDiscussion(items);
+        }
       })
       .catch((caught: unknown) => {
         if (active) setDiscussionError(errorMessage(caught));
@@ -64,7 +69,7 @@ export function TaskDialog({
     return () => {
       active = false;
     };
-  }, [taskId]);
+  }, [taskId, revision]);
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -135,6 +140,18 @@ export function TaskDialog({
     >
       <div className="dialog-body stack">
         {error && <Notice error>{error}</Notice>}
+        {task &&
+          !revision.columns.some((column) =>
+            column.tasks.some(
+              (item) =>
+                item.taskId === task.taskId && item.version === task.version,
+            ),
+          ) && (
+            <Notice error>
+              Задачу змінили або видалили. Скопіюйте чернетку й відкрийте
+              актуальну картку.
+            </Notice>
+          )}
         {task && (
           <span className={`tag status--${task.status.toLowerCase()}`}>
             {statusLabels[task.status]}

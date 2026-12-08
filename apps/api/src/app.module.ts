@@ -1,3 +1,4 @@
+import { ProjectSocket } from './project-socket.js';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller.js';
@@ -19,6 +20,6 @@ import { ProjectsModule } from './modules/projects/projects.module.js';
     ProjectsModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, ProjectSocket],
 })
 export class AppModule {}
