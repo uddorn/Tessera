@@ -61,6 +61,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       "User must sign in once before being added":
         "Цей користувач має один раз увійти в Tessera.",
       "Owner role cannot be changed": "Роль власника не можна змінити.",
+      "You cannot change your own role": "Ви не можете змінити власну роль.",
+      "Only the owner can assign the admin role":
+        "Призначати адміністраторів може лише власник проєкту.",
+      "Only the owner can change an admin role":
+        "Змінювати роль адміністратора може лише власник проєкту.",
       "Task attachment limit reached": "До задачі можна додати до 10 файлів.",
       "Assignee must be a project member":
         "Виконавця потрібно додати до команди проєкту.",

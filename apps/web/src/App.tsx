@@ -407,7 +407,7 @@ function Metrics({ board }: { board: BoardDto }) {
       <div className="metric">
         <span>Усього задач</span>
         <strong>{summary.total}</strong>
-        <small>{summary.storyPoints} SP заплановано</small>
+        <small>{summary.storyPoints} SP загалом</small>
       </div>
       <div className="metric">
         <span>У роботі</span>
@@ -420,13 +420,14 @@ function Metrics({ board }: { board: BoardDto }) {
         <small>{donePoints} SP завершено</small>
       </div>
       <div className="metric">
-        <span>Прогрес проєкту</span>
+        <span>Виконано задач</span>
         <strong>{completion}%</strong>
         <progress
           value={completion}
           max={100}
           aria-label="Частка виконаних задач"
         />
+        <small>{summary.done} із {summary.total} задач</small>
       </div>
     </div>
   );
@@ -729,15 +730,20 @@ function Activity({ events }: { events: ActivityDto[] }) {
 
 function InviteDialog({
   projectId,
+  canAssignAdmin,
   onClose,
   onChanged,
 }: {
   projectId: string;
+  canAssignAdmin: boolean;
   onClose: () => void;
   onChanged: (message: string) => void;
 }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const roles: ProjectRole[] = canAssignAdmin
+    ? ["MEMBER", "VIEWER", "ADMIN"]
+    : ["MEMBER", "VIEWER"];
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -772,7 +778,7 @@ function InviteDialog({
       >
         <p className="muted">
           Вкажіть email людини, яка вже хоч раз увійшла в Tessera. Якщо вона вже
-          є в команді, її роль оновиться.
+          є в команді, ви можете змінити її роль у межах своїх прав.
         </p>
         {error && <Notice error>{error}</Notice>}
         <label>
@@ -789,7 +795,7 @@ function InviteDialog({
         <label>
           Роль{" "}
           <select name="role" defaultValue="MEMBER">
-            {(["MEMBER", "VIEWER", "ADMIN"] as const).map((role) => (
+            {roles.map((role) => (
               <option key={role} value={role}>
                 {roleLabels[role]}
               </option>
@@ -1269,6 +1275,7 @@ function Workspace({
       {invite && canManage && (
         <InviteDialog
           projectId={projectId}
+          canAssignAdmin={data?.role === "OWNER"}
           onChanged={changed}
           onClose={() => setInvite(false)}
         />

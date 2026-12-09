@@ -160,13 +160,12 @@ export class AuthService {
     return task.projectId;
   }
 
-  async addProjectMember(projectId: string, email: string, role: ProjectRole) {
-    const [user] = await this.db
-      .select({ id: users.id })
-      .from(users)
-      .where(eq(users.email, email.toLowerCase()));
-    if (!user)
-      throw new NotFoundException('User must sign in once before being added');
+  async addProjectMember(
+    projectId: string,
+    email: string,
+    role: Exclude<ProjectRole, 'OWNER'>,
+    actorId: string,
+  ) {
     return this.db.transaction(async (tx) => {
       const [project] = await tx
         .select({ workspaceId: projects.workspaceId })
@@ -174,6 +173,31 @@ export class AuthService {
         .where(eq(projects.id, projectId))
         .for('update');
       if (!project) throw new NotFoundException('Project not found');
+      const [actor] = await tx
+        .select({ role: projectMemberships.role })
+        .from(projectMemberships)
+        .where(
+          and(
+            eq(projectMemberships.projectId, projectId),
+            eq(projectMemberships.userId, actorId),
+          ),
+        );
+      if (!actor || !permits(actor.role, 'member:write'))
+        throw new ForbiddenException('Insufficient project role');
+      if (actor.role !== 'OWNER' && role === 'ADMIN')
+        throw new ForbiddenException(
+          'Only the owner can assign the admin role',
+        );
+
+      const [user] = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, email.toLowerCase()));
+      if (!user)
+        throw new NotFoundException(
+          'User must sign in once before being added',
+        );
+
       const [existing] = await tx
         .select({ role: projectMemberships.role })
         .from(projectMemberships)
@@ -185,6 +209,11 @@ export class AuthService {
         );
       if (existing?.role === 'OWNER')
         throw new ForbiddenException('Owner role cannot be changed');
+      if (actorId === user.id)
+        throw new ForbiddenException('You cannot change your own role');
+      if (actor.role !== 'OWNER' && existing?.role === 'ADMIN')
+        throw new ForbiddenException('Only the owner can change an admin role');
+
       await tx
         .insert(projectMemberships)
         .values({ projectId, userId: user.id, role })

@@ -96,7 +96,7 @@ The `tessera` realm is imported from `infra/keycloak/tessera-realm.json` on firs
 | MEMBER       | Yes        | Yes                                  | No                             | No             |
 | VIEWER       | Yes        | No                                   | No                             | No             |
 
-The creator owns each new workspace and project. Workspace roles control project creation, while project roles control access to each board. An owner or admin can add a user by email after that user signs in once. Older projects made before Sprint 3 have no owner assigned; they are intentionally not exposed to a newly authenticated account.
+The creator owns each new workspace and project. Workspace roles control project creation, while project roles control access to each board. An owner or admin can add a user by email after that user signs in once. Owners can assign and change admin, member, and viewer roles. Admins can add members and viewers and change their roles within those two levels. Users cannot change their own role, and project ownership is fixed. Older projects made before Sprint 3 have no owner assigned; they are intentionally not exposed to a newly authenticated account.
 
 On the project picker, only the owner can delete a project by entering its code. This permanently removes the project and its board, tasks, comments, attachments and audit records. Owners can remove any non-owner project member; admins can remove members and viewers. Removal revokes project access and clears that user's task assignments while increasing task versions and recording the changes in the audit log. The Kanban drag interaction accepts any other column with available WIP capacity; the status selector remains available for keyboard use.
 
