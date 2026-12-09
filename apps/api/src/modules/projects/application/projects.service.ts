@@ -119,7 +119,7 @@ export class ProjectsService {
     await this.auth.requireProject(projectId, user.id, 'member:write');
     return this.events.afterCommit(
       projectId,
-      this.auth.addProjectMember(projectId, email, role),
+      this.auth.addProjectMember(projectId, email, role, user.id),
     );
   }
 

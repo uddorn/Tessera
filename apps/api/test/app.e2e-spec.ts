@@ -6,7 +6,7 @@ import {
 import { getDrizzleToken } from '@nestjs/drizzle';
 import { AuthGuard } from '../src/auth/auth.guard.js';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
@@ -25,6 +25,7 @@ describe('Coursework Kanban (e2e)', () => {
   let projectId: string;
   let taskId: string;
   const userId = randomUUID();
+  let actorId = userId;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -36,7 +37,7 @@ describe('Coursework Kanban (e2e)', () => {
           switchToHttp: () => { getRequest: () => { user: unknown } };
         }) => {
           context.switchToHttp().getRequest().user = {
-            id: userId,
+            id: actorId,
             subject: 'e2e',
             email: 'e2e@tessera.local',
             displayName: 'E2E',
@@ -310,6 +311,106 @@ describe('Coursework Kanban (e2e)', () => {
     expect(moves.find(({ status }) => status === 409)?.body.message).toBe(
       'Target column WIP limit reached',
     );
+  });
+
+  it('enforces the project role hierarchy when granting and revoking access', async () => {
+    const api = request(app.getHttpServer());
+    const endpoint = `/api/projects/${projectId}/members`;
+    const fixtures = ['Admin', 'Second admin', 'Teammate', 'New user'].map(
+      (displayName) => {
+        const id = randomUUID();
+        return {
+          id,
+          keycloakSubject: `e2e-${id}`,
+          email: `${id}@test.local`,
+          displayName,
+          handle: `e2e-${id}`,
+        };
+      },
+    );
+    const [admin, peer, teammate, newcomer] = fixtures;
+    await database.insert(users).values(fixtures);
+    try {
+      await api
+        .post(endpoint)
+        .send({ email: admin.email, role: 'ADMIN' })
+        .expect(201);
+      await api
+        .post(endpoint)
+        .send({ email: peer.email, role: 'ADMIN' })
+        .expect(201);
+
+      actorId = admin.id;
+      await api
+        .post(endpoint)
+        .send({ email: teammate.email, role: 'MEMBER' })
+        .expect(201);
+      await api
+        .post(endpoint)
+        .send({ email: teammate.email, role: 'VIEWER' })
+        .expect(201);
+      await api
+        .post(endpoint)
+        .send({ email: newcomer.email, role: 'ADMIN' })
+        .expect(403);
+      await api
+        .post(endpoint)
+        .send({ email: peer.email, role: 'MEMBER' })
+        .expect(403);
+      await api
+        .post(endpoint)
+        .send({ email: admin.email, role: 'VIEWER' })
+        .expect(403);
+      await api
+        .post(endpoint)
+        .send({ email: `${userId}@test.local`, role: 'MEMBER' })
+        .expect(403);
+      await api.delete(`${endpoint}/${peer.id}`).expect(403);
+
+      actorId = teammate.id;
+      await api
+        .post(endpoint)
+        .send({ email: newcomer.email, role: 'VIEWER' })
+        .expect(403);
+
+      actorId = userId;
+      const { body: team } = await api.get(endpoint).expect(200);
+      expect(team).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ userId, role: 'OWNER' }),
+          expect.objectContaining({ userId: admin.id, role: 'ADMIN' }),
+          expect.objectContaining({ userId: peer.id, role: 'ADMIN' }),
+          expect.objectContaining({ userId: teammate.id, role: 'VIEWER' }),
+        ]),
+      );
+      expect(team).not.toContainEqual(
+        expect.objectContaining({ userId: newcomer.id }),
+      );
+      await api
+        .post(endpoint)
+        .send({ email: peer.email, role: 'MEMBER' })
+        .expect(201);
+      await api.delete(`${endpoint}/${admin.id}`).expect(200);
+
+      actorId = peer.id;
+      await api
+        .post(endpoint)
+        .send({ email: newcomer.email, role: 'VIEWER' })
+        .expect(403);
+      actorId = admin.id;
+      await api
+        .post(endpoint)
+        .send({ email: newcomer.email, role: 'VIEWER' })
+        .expect(403);
+    } finally {
+      actorId = userId;
+      await database.delete(users).where(
+        inArray(
+          users.id,
+          fixtures.map(({ id }) => id),
+        ),
+      );
+    }
   });
 
   it('removes a member, clears assignments and restricts project deletion to the owner', async () => {
